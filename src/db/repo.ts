@@ -380,51 +380,75 @@ export async function loadDemoData(): Promise<void> {
     ...extra,
   });
   const customers: Customer[] = [
-    c("demo-c1", "Ahmet Yılmaz", "5321234567", { district: "Kadıköy", city: "İstanbul", address: "Moda Cad. No:12 D:4 Kadıköy/İstanbul" }),
-    c("demo-c2", "Elif Demir", "5059876543", { district: "Beşiktaş", city: "İstanbul", address: "Barbaros Bulvarı No:45 Beşiktaş/İstanbul" }),
-    c("demo-c3", "Mehmet Kaya", "5441112233", { district: "Ataşehir", city: "İstanbul", address: "Atatürk Mah. Meriç Cad. No:8 Ataşehir/İstanbul", note: "Kombi bakımı için düzenli müşteri" }),
-    c("demo-c4", "Zeynep Çelik", "5334445566", { district: "Üsküdar", city: "İstanbul" }),
+    c("demo-c1", "Ahmet Yılmaz", "5321234567", { district: "Kadıköy", city: "İstanbul", address: "Moda Cad. No:12 D:4 Kadıköy/İstanbul", note: "Mutfak altı 5 aşamalı cihaz, 6 ayda bir filtre değişimi" }),
+    c("demo-c2", "Elif Demir", "5059876543", { district: "Beşiktaş", city: "İstanbul", address: "Barbaros Bulvarı No:45 Beşiktaş/İstanbul", note: "Membran değişimi sonrası takip" }),
+    c("demo-c3", "Mehmet Kaya", "5441112233", { district: "Ataşehir", city: "İstanbul", address: "Atatürk Mah. Meriç Cad. No:8/A Ataşehir/İstanbul", note: "Kafe işletmesi, endüstriyel cihaz bakımı düzenli yapılıyor" }),
+    c("demo-c4", "Zeynep Çelik", "5334445566", { district: "Üsküdar", city: "İstanbul", note: "Pompa arızası sonrası ödeme takibi" }),
+    c("demo-c5", "Hakan Şahin", "5427778899", { district: "Maltepe", city: "İstanbul", address: "Bağlarbaşı Mah. Sitesi B Blok Maltepe/İstanbul", note: "Apartman yöneticisi, 4 daire için ortak cihaz" }),
   ];
   const parts: Part[] = [
-    { id: "demo-p1", name: "Kombi Sirkülasyon Pompası", code: "SRK-25", category: "Kombi", unit: "Adet", price: 2400, cost: 1750, stock: 6, minStock: 2, createdAt: now, updatedAt: now },
-    { id: "demo-p2", name: "NTC Isı Sensörü", code: "NTC-10K", category: "Kombi", unit: "Adet", price: 450, cost: 260, stock: 12, minStock: 4, createdAt: now, updatedAt: now },
-    { id: "demo-p3", name: "Klima Gazı R32 (1 kg)", code: "GZ-R32", category: "Klima", unit: "Kg", price: 600, cost: 380, stock: 2, minStock: 5, createdAt: now, updatedAt: now },
-    { id: "demo-p4", name: "Metal Körük", code: "KRB-20", category: "Kombi", unit: "Adet", price: 320, cost: 180, stock: 15, minStock: 5, createdAt: now, updatedAt: now },
-    { id: "demo-p5", name: "Klima Dış Ünite Fan Motoru", code: "FAN-9000", category: "Klima", unit: "Adet", price: 1850, cost: 1200, stock: 3, minStock: 2, createdAt: now, updatedAt: now },
+    { id: "demo-p1", name: "5'li Set Filtre (Membranlı)", code: "SET-5L", category: "Filtre Seti", unit: "Set", price: 1450, cost: 980, stock: 14, minStock: 4, createdAt: now, updatedAt: now },
+    { id: "demo-p2", name: "Membran 75 GPD", code: "MBR-75", category: "Membran", unit: "Adet", price: 950, cost: 620, stock: 8, minStock: 3, createdAt: now, updatedAt: now },
+    { id: "demo-p3", name: "1. Filtre Sediment 5 Micron", code: "FLT-01", category: "Filtre", unit: "Adet", price: 90, cost: 45, stock: 3, minStock: 12, createdAt: now, updatedAt: now },
+    { id: "demo-p4", name: "2. Filtre Granül Karbon", code: "FLT-02", category: "Filtre", unit: "Adet", price: 120, cost: 65, stock: 18, minStock: 12, createdAt: now, updatedAt: now },
+    { id: "demo-p5", name: "3. Filtre Blok Karbon (Kokonatlı)", code: "FLT-03", category: "Filtre", unit: "Adet", price: 160, cost: 90, stock: 22, minStock: 10, createdAt: now, updatedAt: now },
+    { id: "demo-p6", name: "Tatlandırıcı Filtre (Post-Karbon)", code: "FLT-TT", category: "Filtre", unit: "Adet", price: 130, cost: 70, stock: 2, minStock: 8, createdAt: now, updatedAt: now },
+    { id: "demo-p7", name: "Arıtma Pompası 100 GPD", code: "PMP-100", category: "Pompa", unit: "Adet", price: 1250, cost: 820, stock: 5, minStock: 2, createdAt: now, updatedAt: now },
+    { id: "demo-p8", name: "Basınç Tankı 12 Lt", code: "TNK-12", category: "Tank", unit: "Adet", price: 1100, cost: 700, stock: 4, minStock: 2, createdAt: now, updatedAt: now },
+    { id: "demo-p9", name: "Tahliye Vanası Seti (4 Yollu)", code: "VNA-4Y", category: "Vana", unit: "Adet", price: 380, cost: 210, stock: 9, minStock: 3, createdAt: now, updatedAt: now },
   ];
   const services: ServiceRecord[] = [
     {
-      id: "demo-s1", customerId: "demo-c1", title: "Kombi arıza tespiti ve pompa değişimi", device: "Vaillant ecoTEC", date: iso(-12),
-      laborCost: 900, parts: [{ partId: "demo-p1", name: "Kombi Sirkülasyon Pompası", qty: 1, unitPrice: 2400 }], discount: 0,
-      note: "Pompa ömrünü tamamlamıştı, yenisiyle değiştirildi.", createdAt: now, updatedAt: now,
+      id: "demo-s1", customerId: "demo-c1", title: "5'li set filtre değişimi", device: "Aqua Spring 5 Aşamalı", date: iso(-14),
+      laborCost: 400, parts: [{ partId: "demo-p1", name: "5'li Set Filtre (Membranlı)", qty: 1, unitPrice: 1450 }], discount: 0,
+      note: "Set değişimi sonrası TDS ölçümü 18 ppm çıktı.", createdAt: now, updatedAt: now,
     },
     {
-      id: "demo-s2", customerId: "demo-c2", title: "Kombi yıllık bakımı", device: "Bosch Condens 2200i", date: iso(-8),
-      laborCost: 650, parts: [{ partId: "demo-p4", name: "Metal Körük", qty: 1, unitPrice: 320 }], discount: 0,
+      id: "demo-s2", customerId: "demo-c2", title: "Membran değişimi ve tank basınç ayarı", device: "PureLife 75 GPD", date: iso(-9),
+      laborCost: 550, parts: [{ partId: "demo-p2", name: "Membran 75 GPD", qty: 1, unitPrice: 950 }], discount: 0,
+      note: "Tank hava basıncı 7 psi'a ayarlandı.", createdAt: now, updatedAt: now,
+    },
+    {
+      id: "demo-s3", customerId: "demo-c3", title: "Kafe cihazı 6 aylık bakımı", device: "WaterBox Endüstriyel 400 GPD", date: iso(-5),
+      laborCost: 700, parts: [
+        { partId: "demo-p1", name: "5'li Set Filtre (Membranlı)", qty: 1, unitPrice: 1450 },
+        { partId: "demo-p5", name: "3. Filtre Blok Karbon (Kokonatlı)", qty: 2, unitPrice: 160 },
+      ], discount: 100,
+      note: "İşletme bakım sözleşmesi kapsamında indirim uygulandı.", createdAt: now, updatedAt: now,
+    },
+    {
+      id: "demo-s4", customerId: "demo-c4", title: "Pompa arızası — pompa değişimi", device: "Aqua Spring 5 Aşamalı", date: iso(-2),
+      laborCost: 500, parts: [{ partId: "demo-p7", name: "Arıtma Pompası 100 GPD", qty: 1, unitPrice: 1250 }], discount: 0,
+      note: "Pompa ses yapıyordu, yenisiyle değiştirildi.", createdAt: now, updatedAt: now,
+    },
+    {
+      id: "demo-s5", customerId: "demo-c5", title: "Apartman ortak cihaz set değişimi", device: "WaterBox Duplex 300 GPD", date: iso(-1),
+      laborCost: 900, parts: [
+        { partId: "demo-p1", name: "5'li Set Filtre (Membranlı)", qty: 1, unitPrice: 1450 },
+        { partId: "demo-p9", name: "Tahliye Vanası Seti (4 Yollu)", qty: 1, unitPrice: 380 },
+      ], discount: 0,
       createdAt: now, updatedAt: now,
     },
     {
-      id: "demo-s3", customerId: "demo-c3", title: "Klima gaz dolumu ve bakım", device: "Daikin Sensira 12000", date: iso(-3),
-      laborCost: 500, parts: [{ partId: "demo-p3", name: "Klima Gazı R32 (1 kg)", qty: 1, unitPrice: 600 }], discount: 50,
-      createdAt: now, updatedAt: now,
-    },
-    {
-      id: "demo-s4", customerId: "demo-c4", title: "Klima dış ünite fan motoru değişimi", device: "Arçelik 18000", date: iso(-1),
-      laborCost: 800, parts: [{ partId: "demo-p5", name: "Klima Dış Ünite Fan Motoru", qty: 1, unitPrice: 1850 }], discount: 0,
+      id: "demo-s6", customerId: "demo-c1", title: "Tatlandırıcı filtre değişimi", device: "Aqua Spring 5 Aşamalı", date: iso(-30),
+      laborCost: 250, parts: [{ partId: "demo-p6", name: "Tatlandırıcı Filtre (Post-Karbon)", qty: 1, unitPrice: 130 }], discount: 0,
       createdAt: now, updatedAt: now,
     },
   ];
   const payments: Payment[] = [
-    { id: "demo-pay1", customerId: "demo-c1", serviceId: "demo-s1", amount: 3300, date: iso(-12), method: "kart", createdAt: now },
-    { id: "demo-pay2", customerId: "demo-c2", serviceId: "demo-s2", amount: 500, date: iso(-8), method: "nakit", note: "Kalan kısım hafta sonu", createdAt: now },
-    { id: "demo-pay3", customerId: "demo-c3", serviceId: "demo-s3", amount: 1050, date: iso(-3), method: "havale", createdAt: now },
-    { id: "demo-pay4", customerId: "demo-c1", amount: 400, date: iso(-2), method: "nakit", note: "Genel tahsilat", createdAt: now },
+    { id: "demo-pay1", customerId: "demo-c1", serviceId: "demo-s1", amount: 1850, date: iso(-14), method: "kart", createdAt: now },
+    { id: "demo-pay2", customerId: "demo-c2", serviceId: "demo-s2", amount: 1000, date: iso(-9), method: "nakit", note: "Kalan 500 ₺ hafta sonu", createdAt: now },
+    { id: "demo-pay3", customerId: "demo-c3", serviceId: "demo-s3", amount: 2370, date: iso(-5), method: "havale", createdAt: now },
+    { id: "demo-pay4", customerId: "demo-c1", serviceId: "demo-s6", amount: 380, date: iso(-30), method: "nakit", createdAt: now },
+    { id: "demo-pay5", customerId: "demo-c4", serviceId: "demo-s4", amount: 750, date: iso(-2), method: "kart", note: "Kalan 1000 ₺ ay sonunda", createdAt: now },
   ];
   const reminders: Reminder[] = [
-    { id: "demo-r1", customerId: "demo-c2", title: "Elif Hanım kalan ödemeyi yapacak", dueDate: iso(2), note: "650 ₺ bakım bakiyesi için hatırlat", done: 0, createdAt: now },
-    { id: "demo-r2", customerId: "demo-c3", title: "Kombi yıllık bakım hatırlatması", dueDate: iso(20), done: 0, createdAt: now },
-    { id: "demo-r3", title: "Klima gazı stok siparişi ver", dueDate: iso(1), note: "Kritik seviyenin altında", done: 0, createdAt: now },
-    { id: "demo-r4", customerId: "demo-c1", title: "Ahmet Bey'e bakım sonrası takip araması", dueDate: iso(-2), done: 1, createdAt: now },
+    { id: "demo-r1", customerId: "demo-c2", title: "Elif Hanım kalan 500 ₺ ödemeyi yapacak", dueDate: iso(3), note: "Membran değişimi bakiyesi için hatırlat", done: 0, createdAt: now },
+    { id: "demo-r2", customerId: "demo-c5", title: "Hakan Bey'e apartman cihazı ödeme takibi", dueDate: iso(1), note: "2730 ₺ açık bakiye", done: 0, createdAt: now },
+    { id: "demo-r3", title: "Sediment ve tatlandırıcı filtre siparişi ver", dueDate: iso(2), note: "Kritik stok seviyesinin altında", done: 0, createdAt: now },
+    { id: "demo-r4", customerId: "demo-c3", title: "Kafe cihazı 6 aylık bakım hatırlatması", dueDate: iso(25), done: 0, createdAt: now },
+    { id: "demo-r5", customerId: "demo-c4", title: "Zeynep Hanım'a kalan ödeme için hatırlatma", dueDate: iso(4), note: "1000 ₺ kart tahsilatı", done: 0, createdAt: now },
+    { id: "demo-r6", customerId: "demo-c1", title: "Ahmet Bey'e bakım sonrası takip araması", dueDate: iso(-3), done: 1, createdAt: now },
   ];
   await db.transaction("rw", [db.customers, db.parts, db.services, db.payments, db.reminders], async () => {
     await db.customers.bulkPut(customers);

@@ -308,18 +308,31 @@ describe("yedek ve ayarlar", () => {
     await loadDemoData();
     const backup = await buildBackup();
     expect(backup.app).toBe("ustacep");
-    expect(backup.customers.length).toBe(4);
-    expect(backup.services.length).toBe(4);
-    expect(backup.parts.length).toBe(5);
+    expect(backup.customers.length).toBe(5);
+    expect(backup.services.length).toBe(6);
+    expect(backup.parts.length).toBe(9);
+    expect(backup.payments.length).toBe(5);
+    expect(backup.reminders.length).toBe(6);
+    expect(backup.parts.find((p) => p.id === "demo-p3")?.stock).toBeLessThan(
+      backup.parts.find((p) => p.id === "demo-p3")?.minStock ?? 0,
+    );
+    const s3 = backup.services.find((s) => s.id === "demo-s3");
+    expect(s3 && serviceTotals(s3, backup.payments).total).toBe(2370);
+    expect(customerBalance("demo-c2", backup.services, backup.payments)).toBe(500);
+    expect(customerBalance("demo-c4", backup.services, backup.payments)).toBe(1000);
+    expect(customerBalance("demo-c5", backup.services, backup.payments)).toBe(2730);
+    expect(customerBalance("demo-c1", backup.services, backup.payments)).toBe(0);
+    expect(customerBalance("demo-c3", backup.services, backup.payments)).toBe(0);
     const stockBefore = backup.parts.find((p) => p.id === "demo-p1")?.stock;
 
     await clearAll();
     expect(await db.customers.count()).toBe(0);
 
     await restoreBackup(backup);
-    expect(await db.customers.count()).toBe(4);
+    expect(await db.customers.count()).toBe(5);
     expect((await db.parts.get("demo-p1"))?.stock).toBe(stockBefore);
-    expect(backup.payments.length).toBe(4);
+    expect(await db.payments.count()).toBe(5);
+    expect(await db.reminders.count()).toBe(6);
   });
 
   it("geçersiz yedeği reddeder", async () => {
