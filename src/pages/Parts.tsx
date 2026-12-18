@@ -369,29 +369,31 @@ function PartFormModal({
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Örn. Kombi Sirkülasyon Pompası"
+            placeholder="Örn. Membran 75 GPD"
             autoFocus
           />
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Parça Kodu (opsiyonel)">
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="SRK-25" />
+            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="MBR-75" />
           </Field>
           <Field label="Kategori (opsiyonel)">
             <Input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="Kombi"
+              placeholder="Filtre"
               list="part-categories"
             />
           </Field>
         </div>
         <datalist id="part-categories">
-          <option value="Kombi" />
-          <option value="Klima" />
-          <option value="Tesisat" />
-          <option value="Elektrik" />
-          <option value="Beyaz Eşya" />
+          <option value="Filtre Seti" />
+          <option value="Membran" />
+          <option value="Filtre" />
+          <option value="Pompa" />
+          <option value="Tank" />
+          <option value="Vana" />
+          <option value="Cihaz" />
           <option value="Diğer" />
         </datalist>
         <div className="grid grid-cols-3 gap-4">

@@ -331,7 +331,7 @@ function ReminderFormModal({
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Örn. Kombi yıllık bakım hatırlatması"
+            placeholder="Örn. Yıllık filtre değişimi hatırlatması"
             autoFocus
           />
         </Field>

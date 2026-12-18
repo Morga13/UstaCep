@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Package, Plus, Trash2, Wrench } from "lucide-react";
+import { Check, Minus, Plus, Search, Trash2, Wrench } from "lucide-react";
 import { db } from "../db/db";
 import { savePayment, saveService } from "../db/repo";
-import type { ServiceRecord } from "../types";
-import { round2 } from "../utils/format";
-import { formatTRY, todayISO, uid } from "../utils/format";
+import {
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  type Part,
+  type ServiceRecord,
+} from "../types";
+import { formatTRY, round2, todayISO, uid } from "../utils/format";
 import {
   Button,
   Field,
   Input,
   Modal,
+  Segmented,
   Select,
   Textarea,
   useToast,
@@ -24,9 +29,37 @@ interface PartRow {
   unitPrice: string;
 }
 
+/** Su arıtma işlerinde kullanılan hızlı işlem başlıkları. */
+const TITLE_PRESETS = [
+  "5'li set filtre değişimi",
+  "Membran değişimi",
+  "Pompa değişimi",
+  "Basınç tankı değişimi",
+  "Yıllık bakım",
+  "Arıza tespiti",
+];
+
+/** Cihaz / model alanı için sık kullanılan arıtma modelleri. */
+const DEVICE_PRESETS = [
+  "Aqua Spring 5 Aşamalı",
+  "PureLife 75 GPD",
+  "WaterBox Endüstriyel 400 GPD",
+  "WaterBox Duplex 300 GPD",
+  "Watalina",
+  "Aqua Sweet",
+];
+
+/** TekApp uyumu: cihaz kalemleri listede normal parçalardan sonra gelir. */
+const DEVICE_KEYWORDS = ["watalina", "aquasweet", "depo", "sebil", "cihaz"];
+
 function num(v: string): number {
   const n = Number(String(v).replace(",", "."));
   return Number.isFinite(n) ? n : 0;
+}
+
+function isDevicePart(p: Part): boolean {
+  const hay = `${p.name} ${p.category ?? ""}`.toLocaleLowerCase("tr-TR");
+  return DEVICE_KEYWORDS.some((k) => hay.includes(k));
 }
 
 export function ServiceFormModal({
@@ -52,7 +85,9 @@ export function ServiceFormModal({
   const [discount, setDiscount] = useState("");
   const [note, setNote] = useState("");
   const [rows, setRows] = useState<PartRow[]>([]);
+  const [catalogSearch, setCatalogSearch] = useState("");
   const [payNow, setPayNow] = useState(false);
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("nakit");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -66,10 +101,26 @@ export function ServiceFormModal({
   );
   const partMap = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
 
+  const filteredParts = useMemo(() => {
+    const term = catalogSearch.trim().toLocaleLowerCase("tr-TR");
+    const filtered = sortedParts.filter((p) => {
+      if (!term) return true;
+      const hay = `${p.name} ${p.code ?? ""} ${p.category ?? ""}`.toLocaleLowerCase("tr-TR");
+      return hay.includes(term);
+    });
+    const normal = filtered.filter((p) => !isDevicePart(p));
+    const devices = filtered.filter((p) => isDevicePart(p));
+    return [...normal, ...devices];
+  }, [sortedParts, catalogSearch]);
+
+  const manualRows = rows.filter((r) => !r.partId);
+
   useEffect(() => {
     if (!open) return;
     setError("");
     setSaving(false);
+    setCatalogSearch("");
+    setPayMethod("nakit");
     if (service) {
       setCustomerId(service.customerId);
       setTitle(service.title);
@@ -107,27 +158,12 @@ export function ServiceFormModal({
   );
   const total = Math.max(0, round2(num(laborCost) + partsSum - num(discount)));
 
-  function addCatalogRow() {
-    if (sortedParts.length === 0) {
-      addManualRow();
-      return;
-    }
-    const first = sortedParts[0];
-    addRow({
-      key: uid(),
-      partId: first.id,
-      name: first.name,
-      qty: "1",
-      unitPrice: String(first.price),
-    });
+  function addRow(row: PartRow) {
+    setRows((prev) => [...prev, row]);
   }
 
   function addManualRow() {
     addRow({ key: uid(), partId: "", name: "", qty: "1", unitPrice: "" });
-  }
-
-  function addRow(row: PartRow) {
-    setRows((prev) => [...prev, row]);
   }
 
   function updateRow(key: string, patch: Partial<PartRow>) {
@@ -138,21 +174,29 @@ export function ServiceFormModal({
     setRows((prev) => prev.filter((r) => r.key !== key));
   }
 
-  function handlePartSelect(key: string, partId: string) {
-    if (!partId) {
-      updateRow(key, { partId: "", name: "", unitPrice: "" });
+  function togglePart(part: Part) {
+    const existing = rows.find((r) => r.partId === part.id);
+    if (existing) {
+      removeRow(existing.key);
       return;
     }
-    const part = partMap.get(partId);
-    if (!part) {
-      updateRow(key, { partId: "" });
-      return;
-    }
-    updateRow(key, {
-      partId,
+    addRow({
+      key: uid(),
+      partId: part.id,
       name: part.name,
+      qty: "1",
       unitPrice: String(part.price),
     });
+  }
+
+  function changeQty(partId: string, delta: number) {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.partId !== partId) return r;
+        const next = Math.max(1, num(r.qty) + delta);
+        return { ...r, qty: String(next) };
+      }),
+    );
   }
 
   async function submit() {
@@ -163,7 +207,7 @@ export function ServiceFormModal({
       return;
     }
     if (!title.trim()) {
-      setError("Bakım başlığı zorunlu.");
+      setError("Bakım başlığı zorunlu. Hazır başlıklardan birini seçebilirsiniz.");
       return;
     }
     if (!date) {
@@ -214,7 +258,7 @@ export function ServiceFormModal({
           serviceId: saved.id,
           amount: total,
           date,
-          method: "nakit",
+          method: payMethod,
           note: "Peşin tahsilat",
         });
       }
@@ -241,7 +285,7 @@ export function ServiceFormModal({
       description={
         service
           ? "Kaydı güncelleyin; stok farkı otomatik düzeltilir."
-          : "Yapılan işlemi, kullanılan parçaları ve ücreti girin."
+          : "Su arıtma işlemini, kullanılan filtre/parçaları ve ücreti girin."
       }
       size="lg"
       footer={
@@ -277,131 +321,243 @@ export function ServiceFormModal({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Bakım Başlığı">
+          <Field label="İşlem / Bakım Başlığı">
             <Input
-              placeholder="Örn. Kombi arıza tespiti ve bakımı"
+              placeholder="Örn. 5'li set filtre değişimi"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               autoFocus={!service}
             />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {TITLE_PRESETS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTitle(t)}
+                  className={
+                    title === t
+                      ? "rounded-lg border border-brand-300 bg-brand-50 px-2 py-1 text-[11px] font-semibold text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-300"
+                      : "rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/60"
+                  }
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
           </Field>
           <Field label="Cihaz / Model (opsiyonel)">
             <Input
-              placeholder="Örn. Vaillant ecoTEC"
+              placeholder="Örn. Aqua Spring 5 Aşamalı"
               value={device}
               onChange={(e) => setDevice(e.target.value)}
+              list="service-device-presets"
             />
+            <datalist id="service-device-presets">
+              {DEVICE_PRESETS.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
           </Field>
         </div>
 
-        {/* Parts */}
+        {/* Katalogdan parça seçimi (TekApp tarzı) */}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="label !mb-0">Kullanılan Parçalar</span>
-            <div className="flex gap-1.5">
-              <Button size="sm" variant="soft" onClick={addCatalogRow}>
-                <Package size={14} /> Katalogdan Ekle
-              </Button>
-              <Button size="sm" variant="outline" onClick={addManualRow}>
-                <Plus size={14} /> Serbest Kalem
-              </Button>
-            </div>
+            <span className="label !mb-0">Katalogdan Parça / Ürün Seçimi</span>
+            <Button size="sm" variant="outline" onClick={addManualRow}>
+              <Plus size={14} /> Serbest Kalem
+            </Button>
           </div>
 
-          {rows.length === 0 ? (
+          <div className="relative mb-2">
+            <Search
+              size={15}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+            />
+            <Input
+              value={catalogSearch}
+              onChange={(e) => setCatalogSearch(e.target.value)}
+              placeholder="Katalogda filtre, membran, pompa ara…"
+              className="!py-2 pl-9 text-xs"
+              aria-label="Katalogda ara"
+            />
+          </div>
+
+          {sortedParts.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 px-3.5 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-              Parça kullanılmadıysa boş bırakın. Katalogdan eklenen parçalar kayıt
-              anında stoktan düşülür.
+              Katalog boş. Önce Parçalar sayfasından filtre, membran ve diğer
+              parçaları ekleyin.
+            </p>
+          ) : filteredParts.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-200 px-3.5 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              "{catalogSearch}" için katalogda kayıt bulunamadı.
             </p>
           ) : (
-            <div className="space-y-2">
-              {rows.map((r) => {
-                const part = r.partId ? partMap.get(r.partId) : undefined;
-                const qty = num(r.qty);
-                const insufficient = part ? qty > part.stock : false;
+            <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-2xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-900">
+              {filteredParts.map((p) => {
+                const row = rows.find((r) => r.partId === p.id);
+                const selected = !!row;
+                const qty = row ? num(row.qty) : 0;
+                const out = p.stock <= 0;
+                const critical = !out && p.stock <= p.minStock;
+                const insufficient = selected && qty > p.stock;
                 return (
                   <div
-                    key={r.key}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-2.5 dark:border-slate-700 dark:bg-slate-800/40"
+                    key={p.id}
+                    className={
+                      selected
+                        ? "flex items-center justify-between gap-2 bg-brand-50/60 px-3 py-2.5 dark:bg-brand-500/10"
+                        : "flex items-center justify-between gap-2 px-3 py-2.5"
+                    }
                   >
-                    <div className="flex flex-wrap items-start gap-2">
-                      <div className="min-w-[130px] flex-1 space-y-1.5">
-                        <Select
-                          value={r.partId}
-                          onChange={(e) => handlePartSelect(r.key, e.target.value)}
-                          className="!py-2 text-xs"
-                          aria-label="Parça seçimi"
-                        >
-                          <option value="">Serbest kalem</option>
-                          {sortedParts.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} (Stok: {p.stock} {p.unit})
-                            </option>
-                          ))}
-                        </Select>
-                        {!r.partId && (
-                          <Input
-                            value={r.name}
-                            onChange={(e) => updateRow(r.key, { name: e.target.value })}
-                            placeholder="Parça / hizmet adı"
-                            className="!py-2 text-xs"
-                          />
-                        )}
-                        {insufficient && (
-                          <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                            Stok yetersiz: mevcut {part?.stock} {part?.unit}. Stok 0'a düşecek.
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-end gap-2">
-                        <div className="w-[72px]">
-                          <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
-                            Miktar
-                          </label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="1"
-                            inputMode="decimal"
-                            value={r.qty}
-                            onChange={(e) => updateRow(r.key, { qty: e.target.value })}
-                            className="!py-2 text-center text-xs"
-                            aria-label="Miktar"
-                          />
-                        </div>
-                        <div className="w-[104px]">
-                          <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
-                            Birim Fiyat
-                          </label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            inputMode="decimal"
-                            value={r.unitPrice}
-                            onChange={(e) =>
-                              updateRow(r.key, { unitPrice: e.target.value })
+                    <button
+                      type="button"
+                      onClick={() => togglePart(p)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      aria-pressed={selected}
+                    >
+                      <span
+                        className={
+                          selected
+                            ? "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-brand-600 bg-brand-600 text-white dark:border-brand-500 dark:bg-brand-500"
+                            : "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-300 dark:border-slate-600"
+                        }
+                      >
+                        {selected && <Check size={13} />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                            {p.name}
+                          </span>
+                          {p.category && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                              {p.category}
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                          <span className="font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                            {formatTRY(p.price)}
+                          </span>
+                          {p.code && <span className="text-slate-400">{p.code}</span>}
+                          <span
+                            className={
+                              out
+                                ? "font-semibold text-rose-600 dark:text-rose-400"
+                                : critical
+                                  ? "font-semibold text-amber-600 dark:text-amber-400"
+                                  : "text-slate-500 dark:text-slate-400"
                             }
-                            className="!py-2 text-right text-xs"
-                            aria-label="Birim fiyat"
-                          />
-                        </div>
+                          >
+                            {out ? "Tükendi" : `Stok: ${p.stock} ${p.unit}`}
+                          </span>
+                        </span>
+                        {insufficient && (
+                          <span className="mt-0.5 block text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                            Stok yetersiz: mevcut {p.stock} {p.unit}. Stok 0'a düşecek.
+                          </span>
+                        )}
+                      </span>
+                    </button>
+
+                    {selected && (
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => removeRow(r.key)}
-                          className="mb-0.5 rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
-                          aria-label="Parçayı kaldır"
+                          onClick={() => changeQty(p.id, -1)}
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-700 transition hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
+                          aria-label={`${p.name} adedini azalt`}
                         >
-                          <Trash2 size={16} />
+                          <Minus size={13} />
+                        </button>
+                        <span className="w-6 text-center text-xs font-bold tabular-nums">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => changeQty(p.id, 1)}
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-slate-700 transition hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
+                          aria-label={`${p.name} adedini artır`}
+                        >
+                          <Plus size={13} />
                         </button>
                       </div>
-                    </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           )}
+
+          <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+            Seçilen parçalar kayıt anında stoktan düşülür. Fiyatı değiştirmek
+            için serbest kalem kullanın.
+          </p>
         </div>
+
+        {/* Serbest kalemler */}
+        {manualRows.length > 0 && (
+          <div className="space-y-2">
+            <span className="label !mb-0">Serbest Kalemler</span>
+            {manualRows.map((r) => (
+              <div
+                key={r.key}
+                className="flex flex-wrap items-start gap-2 rounded-2xl border border-slate-200 bg-slate-50/60 p-2.5 dark:border-slate-700 dark:bg-slate-800/40"
+              >
+                <div className="min-w-[140px] flex-1">
+                  <Input
+                    value={r.name}
+                    onChange={(e) => updateRow(r.key, { name: e.target.value })}
+                    placeholder="Ürün / hizmet adı"
+                    className="!py-2 text-xs"
+                    aria-label="Serbest kalem adı"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="w-[72px]">
+                    <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
+                      Miktar
+                    </label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="decimal"
+                      value={r.qty}
+                      onChange={(e) => updateRow(r.key, { qty: e.target.value })}
+                      className="!py-2 text-center text-xs"
+                      aria-label="Miktar"
+                    />
+                  </div>
+                  <div className="w-[104px]">
+                    <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
+                      Birim Fiyat
+                    </label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={r.unitPrice}
+                      onChange={(e) => updateRow(r.key, { unitPrice: e.target.value })}
+                      className="!py-2 text-right text-xs"
+                      aria-label="Birim fiyat"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeRow(r.key)}
+                    className="mb-0.5 rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                    aria-label="Kalemi kaldır"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="İşçilik Ücreti (₺)">
@@ -428,16 +584,16 @@ export function ServiceFormModal({
           </Field>
         </div>
 
-        <Field label="Not (opsiyonel)">
+        <Field label="Açıklama / Not (opsiyonel)">
           <Textarea
             rows={2}
-            placeholder="Yapılan işlem, kullanılan malzeme, müşteriye not…"
+            placeholder="TDS ölçümü, değişen filtreler, müşteriye not…"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
 
-        {/* Totals */}
+        {/* Toplam */}
         <div className="rounded-2xl bg-slate-900 px-4 py-3.5 text-white dark:bg-slate-800">
           <div className="flex items-center justify-between text-xs text-slate-300">
             <span>Parça toplamı</span>
@@ -459,21 +615,66 @@ export function ServiceFormModal({
           </div>
         </div>
 
+        {/* Ödeme durumu (TekApp tarzı) */}
         {!service && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 px-3.5 py-3 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50">
-            <input
-              type="checkbox"
-              checked={payNow}
-              onChange={(e) => setPayNow(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded accent-brand-600"
-            />
-            <span>
-              <span className="block text-sm font-semibold">Tamamı peşin tahsil edildi</span>
-              <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-                İşaretlerseniz toplam tutar için otomatik nakit tahsilat kaydı oluşturulur.
-              </span>
-            </span>
-          </label>
+          <div className="space-y-2">
+            <span className="label !mb-0">Ödeme Durumu</span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPayNow(true)}
+                className={
+                  payNow
+                    ? "flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700 dark:border-emerald-700/50 dark:bg-emerald-900/30 dark:text-emerald-400"
+                    : "flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                }
+              >
+                <span
+                  className={
+                    payNow
+                      ? "h-2 w-2 rounded-full bg-emerald-500"
+                      : "h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600"
+                  }
+                />
+                Peşin Ödendi
+              </button>
+              <button
+                type="button"
+                onClick={() => setPayNow(false)}
+                className={
+                  !payNow
+                    ? "flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 py-2.5 text-xs font-bold text-rose-700 dark:border-rose-700/50 dark:bg-rose-900/30 dark:text-rose-400"
+                    : "flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                }
+              >
+                <span
+                  className={
+                    !payNow
+                      ? "h-2 w-2 rounded-full bg-rose-500"
+                      : "h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600"
+                  }
+                />
+                Borç Kaydı (Ödeme Bekliyor)
+              </button>
+            </div>
+            {payNow && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-700/40 dark:bg-emerald-900/20">
+                <p className="mb-2 text-xs text-emerald-800 dark:text-emerald-300">
+                  Toplam {formatTRY(total)} için otomatik tahsilat kaydı oluşturulur.
+                </p>
+                <Field label="Ödeme Yöntemi">
+                  <Segmented<PaymentMethod>
+                    value={payMethod}
+                    onChange={setPayMethod}
+                    options={PAYMENT_METHODS.map((m) => ({
+                      value: m.value,
+                      label: m.label,
+                    }))}
+                  />
+                </Field>
+              </div>
+            )}
+          </div>
         )}
 
         {error && (

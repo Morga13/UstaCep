@@ -145,7 +145,7 @@ export function Settings() {
               <Input
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="Örn. Yılmaz Tesisat & Klima"
+                placeholder="Örn. Yılmaz Su Arıtma"
                 disabled={!loaded}
               />
             </Field>
